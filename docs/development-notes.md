@@ -4,7 +4,7 @@
 
 Step 1 (a UVC + UAC composite device playing a test clip from flash) is complete and has been verified on macOS.
 Step 2 (streaming clips from microSD) is implemented and has been verified on macOS with a 30-second test clip close to the bandwidth limit: no missing frames or audio, A/V sync unchanged (see "Test results (step 2)" below).
-The LCD "Now playing" screen is implemented and runs on the device without errors (`lcd=0x0`, read-ahead unaffected); how it looks (orientation, colors, thumbnail) has not been checked yet.
+The LCD "Now playing" screen is implemented and verified on the device: orientation, colors and the thumbnail look right, and the read-ahead is unaffected (`lcd=0x0`).
 Not tested yet: live-action material, long clips (minutes), removing the card while playing, and booting without a card (the fallback path itself ran once when the mount failed).
 
 ## File layout
@@ -49,7 +49,7 @@ backup/                 Factory firmware backup (16 MB, not tracked by git)
 6. Decided the clip format for streaming (640x360, 24 fps, up to 24 KiB per frame, 32 kHz mono). Changed the configuration to match, added instrumentation (`diag.c`, `tools/capstat.swift`), tuned the send start time, and verified on macOS.
 7. Step 2: microSD power and mount, read speed measurement, PSRAM enabled, read-ahead streaming (`sdcard.c`, `clip_stream.c`), verified on macOS.
 8. Renamed the project from m5tape to NullCam (USB strings, CMake project, tools, docs). The records above keep the old name as it was at the time.
-9. LCD: a fixed "Now playing" screen with a thumbnail stored in the clip (`display.c`, `board.c`; the header's reserved field became the thumbnail offset).
+9. LCD: a fixed "Now playing" screen with a thumbnail stored in the clip (`display.c`, `board.c`; the header's reserved field became the thumbnail offset), verified on the device.
 
 ## Design decisions
 

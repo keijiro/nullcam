@@ -46,6 +46,16 @@ IAD 1:     UAC 2.0 microphone
   - `main/usb` (where `tusb_config.h` lives)
   - usb_device_uac's `tusb_uac/`
 
+### Entering download mode from software
+
+The firmware accepts a vendor control request on EP0 (`bmRequestType 0x40`, `bRequest 0xDF`, no data) and reboots into ROM download mode (`tud_vendor_control_xfer_cb` in `usb_device.c`). `tools/enter_download.py` sends it.
+
+- No interface or endpoint is added, so the FIFO budget is unchanged. TinyUSB routes vendor-type requests to `tud_vendor_control_xfer_cb` even without `CFG_TUD_VENDOR`.
+- The reboot runs in a separate task after the status stage, so the host sees the request complete: `tud_disconnect()`, then clear `RTC_CNTL_SW_HW_USB_PHY_SEL` (returns the PHY to USB-Serial/JTAG), set `RTC_CNTL_FORCE_DOWNLOAD_BOOT`, `esp_restart()`.
+  - Both registers are in the RTC domain and survive `esp_restart()`. Without clearing the PHY selection, the ROM would come up with the PHY still on USB-OTG.
+- The ROM clears the force-download bit, so esptool's normal hard reset after flashing boots the firmware (verified 2026-12-06). Unlike the long press, GPIO0 is not held low.
+- Anyone with access to the USB port can reboot the device this way. Revisit before distribution, together with the VID/PID.
+
 ### Endpoint FIFO budget (important constraint)
 
 The ESP32-S3 USB-OTG (DWC2) has only 1 KB (256 words) of FIFO in total, and at most 5 IN endpoints including EP0.

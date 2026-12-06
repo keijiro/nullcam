@@ -49,10 +49,21 @@ idf.py -p /dev/cu.usbmodem1101 flash
 
 ### Reflashing (download mode)
 
-Once the firmware is running, the USB port is used by USB-OTG (the camera function). The USB-Serial/JTAG serial port `/dev/cu.usbmodem*` disappears, and logs are no longer visible. To reflash, put the chip into ROM download mode:
+Once the firmware is running, the USB port is used by USB-OTG (the camera function). The USB-Serial/JTAG serial port `/dev/cu.usbmodem*` disappears, and logs are no longer visible. To reflash, put the chip into ROM download mode.
+
+From software (no button needed; requires pyusb and libusb, as for `tools/diag.py`):
+
+```sh
+DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib python3 tools/enter_download.py \
+  && idf.py -p /dev/cu.usbmodem1101 flash
+```
+
+`enter_download.py` sends a vendor control request to the running firmware, which reboots into download mode, and waits for `/dev/cu.usbmodem1101` to appear. After flashing, esptool's hard reset boots the new firmware directly. Use `app-flash` to rewrite only the firmware.
+
+With the reset button (needed when the firmware is not running or does not respond, for example after a crash or with older firmware):
 
 1. Hold the reset button for about 3 seconds, until the internal green LED lights up.
-2. When `/dev/cu.usbmodem1101` appears, run `idf.py -p /dev/cu.usbmodem1101 flash`. Use `app-flash` to rewrite only the firmware.
+2. When `/dev/cu.usbmodem1101` appears, run `idf.py -p /dev/cu.usbmodem1101 flash`.
 3. After flashing, press the reset button briefly once. After a long press, the chip returns to download mode even when the flashing tool resets it (`boot:0x23 DOWNLOAD`), so a short press is needed to boot normally.
 
 About logs:
@@ -157,6 +168,7 @@ main/
   usb/usb_descriptors.h Interface numbers, endpoint numbers
 tools/pack_clip.py      Clip creation tool
 tools/diag.py           Tool to read the device's internal counters
+tools/enter_download.py Tool to reboot the running firmware into download mode
 tools/capstat.swift     Tool that receives video through AVFoundation and checks frame intervals and drops
 assets/test.dcv         Test clip (640x360, 24 fps, 96 frames, with mono audio, about 2.2 MB)
 backup/                 Factory firmware backup (16 MB, not tracked by git)

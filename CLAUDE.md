@@ -12,7 +12,7 @@ Before starting work, read README.md (usage) and docs/development-notes.md (desi
 
 ## Constraints to respect
 
-- While the firmware is running, there is no serial port and no log. To reflash, the user must put the board into download mode (long-press the reset button). Ask the user before flashing.
+- While the firmware is running, there is no serial port and no log. To reflash, enter download mode with `tools/enter_download.py` (see README); if the firmware does not respond, the user must long-press the reset button. Ask the user before flashing.
 - The USB-OTG FIFO uses 255 of its 256 words. Before adding or enlarging endpoints, do the math with the budget table in docs/development-notes.md.
 - The audio descriptor length must match `TUD_AUDIO_DEVICE_DESC_LEN` in usb_device_uac.
 - `backup/cores3se-factory.bin` is the factory firmware backup. Do not delete or overwrite it.

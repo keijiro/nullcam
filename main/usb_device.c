@@ -3,6 +3,8 @@
 #include "esp_check.h"
 #include "esp_log.h"
 #include "esp_private/usb_phy.h"
+#include "esp_system.h"
+#include "soc/rtc_cntl_reg.h"
 #include "tusb.h"
 #include "usb_device.h"
 
@@ -36,6 +38,41 @@ void tud_suspend_cb(bool remote_wakeup_en)
 void tud_resume_cb(void)
 {
     ESP_LOGI(TAG, "resumed");
+}
+
+// Vendor request (host to device, recipient device) that reboots the chip
+// into ROM download mode. Uses EP0 only, so it costs no FIFO.
+#define REQ_ENTER_DOWNLOAD 0xDF
+
+static void download_reboot_task(void *arg)
+{
+    // Let the status stage of the control transfer reach the host first.
+    vTaskDelay(pdMS_TO_TICKS(50));
+    tud_disconnect();
+    vTaskDelay(pdMS_TO_TICKS(50));
+    // Both registers live in the RTC domain and survive esp_restart():
+    // give the PHY back to USB-Serial/JTAG (the ROM's download port) and
+    // ask the ROM to boot into download mode regardless of the straps.
+    REG_CLR_BIT(RTC_CNTL_USB_CONF_REG, RTC_CNTL_SW_HW_USB_PHY_SEL);
+    REG_WRITE(RTC_CNTL_OPTION1_REG, RTC_CNTL_FORCE_DOWNLOAD_BOOT);
+    esp_restart();
+}
+
+bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage,
+                                tusb_control_request_t const *request)
+{
+    if (request->bmRequestType_bit.recipient != TUSB_REQ_RCPT_DEVICE ||
+        request->bmRequestType_bit.direction != TUSB_DIR_OUT ||
+        request->bRequest != REQ_ENTER_DOWNLOAD || request->wLength != 0) {
+        return false; // stall
+    }
+    if (stage == CONTROL_STAGE_SETUP) {
+        return tud_control_status(rhport, request);
+    }
+    if (stage == CONTROL_STAGE_ACK) {
+        xTaskCreate(download_reboot_task, "dlreboot", 2048, NULL, 10, NULL);
+    }
+    return true;
 }
 
 esp_err_t usb_device_start(void)

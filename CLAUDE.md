@@ -7,7 +7,7 @@ Before starting work, read README.md (overview), the usage docs it links to (doc
 
 - Activate the environment (per shell): `. ~/.espressif/v6.1.1/esp-idf/export.sh`
 - Build: `idf.py build`
-- Flash (including the test clip): `idf.py -p /dev/cu.usbmodem1101 flash`
+- Flash (including the default clip): `idf.py -p /dev/cu.usbmodem1101 flash`
 - Make a clip: `python3 tools/pack_clip.py <input> -o assets/<name>.dcv` (`--test` for the test pattern)
 
 ## Constraints to respect

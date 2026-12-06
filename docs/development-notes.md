@@ -29,7 +29,8 @@ tools/pack_clip.py      Clip creation tool
 tools/diag.py           Tool to read the device's internal counters
 tools/enter_download.py Tool to reboot the running firmware into download mode
 tools/capstat.swift     Tool that receives video through AVFoundation and checks frame intervals and drops
-assets/test.dcv         Test clip (640x360, 24 fps, 96 frames, with mono audio, about 2.2 MB)
+assets/nocard.dcv       Default flash clip: "No microSD card inserted" still (640x360, 24 fps, 24 frames, silent mono audio, about 320 KB)
+assets/test.dcv         Test clip (640x360, 24 fps, 96 frames, with mono audio, about 2.2 MB); copy it to the card to test
 backup/                 Factory firmware backup (16 MB, not tracked by git)
 ```
 

@@ -13,7 +13,13 @@ python3 tools/pack_clip.py input.mov -o assets/myclip.dcv
 # Test pattern (4 seconds): a white flash and a 1 kHz beep every second.
 # Moving noise is added so that frames are close to the size limit (for bandwidth testing)
 python3 tools/pack_clip.py --test -o assets/test.dcv
+
+# Still text screen with silence (1 second; "\n" starts a new line).
+# This is how the default flash clip was made
+python3 tools/pack_clip.py --message "No microSD card inserted" -o assets/nocard.dcv
 ```
+
+`--message` needs Pillow (`pip install pillow`).
 
 Main options:
 
@@ -33,7 +39,7 @@ cp assets/myclip.dcv /Volumes/NULLCAM/clip.dcv
 dot_clean /Volumes/NULLCAM   # remove macOS's ._ files (optional)
 ```
 
-- At boot, the firmware mounts the card and opens `clip.dcv`. If there is no card, no file, or the file is not a valid clip, it plays the clip in the `clip` flash partition instead.
+- At boot, the firmware mounts the card and opens `clip.dcv`. If there is no card, no file, or the file is not a valid clip, it plays the clip in the `clip` flash partition instead (by default `assets/nocard.dcv`, a "No microSD card inserted" screen; it is also shown when the card is there but the clip is missing or invalid).
 - The card is read only at boot: to change the clip, swap the card and reset. Removing the card while playing makes video freeze and audio go silent.
 - The length is limited only by the card (and FAT32's 4 GB file size limit). The firmware keeps about 2 seconds ahead in PSRAM.
 - Whether the card was used, and how the read-ahead is doing, can be checked with `tools/diag.py --sd` (see [testing.md](testing.md)).

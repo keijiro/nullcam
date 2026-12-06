@@ -19,5 +19,6 @@ target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=dcd_event_handler")
 # probe/commit replies by wrapping TinyUSB's control transfer entry point.
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=tud_control_xfer")
 
-# `idf.py flash` also writes the test clip into the "clip" partition.
-esptool_py_flash_to_partition(flash "clip" "${PROJECT_DIR}/assets/test.dcv")
+# `idf.py flash` also writes the default clip into the "clip" partition: a
+# still "No microSD card inserted" screen, played when there is no SD clip.
+esptool_py_flash_to_partition(flash "clip" "${PROJECT_DIR}/assets/nocard.dcv")

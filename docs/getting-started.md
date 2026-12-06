@@ -40,7 +40,7 @@ idf.py build
 idf.py -p /dev/cu.usbmodem1101 flash
 ```
 
-`flash` writes the test clip `assets/test.dcv` to the `clip` partition along with the firmware.
+`flash` writes the default clip `assets/nocard.dcv` to the `clip` partition along with the firmware. It is a still screen reading "No microSD card inserted", played when there is no clip on the microSD card (see [clips.md](clips.md)).
 
 ### Reflashing (download mode)
 

@@ -48,7 +48,27 @@ def run(cmd):
     return result.stdout
 
 
-def input_args(args):
+def render_message(args, tmp):
+    """Render args.message as white text centered on black; return the PNG path."""
+    from PIL import Image, ImageDraw, ImageFont  # only needed for --message
+    image = Image.new("RGB", (args.width, args.height), "black")
+    font = ImageFont.load_default(args.height // 9)
+    ImageDraw.Draw(image).multiline_text(
+        (args.width / 2, args.height / 2), args.message.replace("\\n", "\n"),
+        font=font, fill="white", anchor="mm", align="center", spacing=font.size // 3)
+    path = tmp / "message.png"
+    image.save(path)
+    return path
+
+
+def input_args(args, tmp):
+    if args.message:
+        # A still text screen with silence, e.g. the default flash clip.
+        d = args.duration or 1
+        png = render_message(args, tmp)
+        audio = f"anullsrc=r={args.rate}:cl=mono:d={d}"
+        return (["-loop", "1", "-framerate", str(args.fps), "-t", str(d), "-i", str(png)],
+                ["-f", "lavfi", "-i", audio])
     if args.test:
         # Frame counter with a white flash on every second, plus a 1 kHz
         # beep on the same beat: handy for checking A/V sync on the host.
@@ -122,6 +142,7 @@ def main():
     p.add_argument("input", nargs="?", help="source video (omit with --test)")
     p.add_argument("-o", "--output", required=True, help="output .dcv file")
     p.add_argument("--test", action="store_true", help="generate a test pattern clip")
+    p.add_argument("--message", help="generate a still clip showing this text (\\n for new lines)")
     p.add_argument("--width", type=int, default=640)
     p.add_argument("--height", type=int, default=360)
     p.add_argument("--fps", type=int, default=24)
@@ -134,12 +155,16 @@ def main():
     p.add_argument("--channels", type=int, default=1, help="audio channels")
     p.add_argument("--no-audio", action="store_true")
     args = p.parse_args()
-    if not args.test and not args.input:
-        p.error("an input file is required unless --test is given")
+    generated = args.test or args.message
+    if not generated and not args.input:
+        p.error("an input file is required unless --test or --message is given")
+    if args.test and args.message:
+        p.error("--test and --message cannot be used together")
 
-    vin, ain = input_args(args)
     with tempfile.TemporaryDirectory() as tmp:
-        frames, qs = encode_frames(args, vin, pathlib.Path(tmp))
+        tmp = pathlib.Path(tmp)
+        vin, ain = input_args(args, tmp)
+        frames, qs = encode_frames(args, vin, tmp)
     n = loop_frame_count(len(frames), args.fps, args.rate)
     if n == 0:
         sys.exit("clip is too short")

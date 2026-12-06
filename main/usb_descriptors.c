@@ -153,7 +153,11 @@ static void put_u32(uint8_t *p, uint32_t v)
     }
 }
 
-static void patch_video_frame(uint16_t width, uint16_t height, uint16_t fps)
+// Largest JPEG frame in the clip, reported as the maximum video frame size
+static uint32_t s_max_frame_size;
+
+static void patch_video_frame(uint16_t width, uint16_t height, uint16_t fps,
+                              uint32_t max_frame_size)
 {
     const uint8_t *end = desc_configuration + sizeof(desc_configuration);
     bool in_video = false;
@@ -168,7 +172,7 @@ static void patch_video_frame(uint16_t width, uint16_t height, uint16_t fps)
             put_u16(p + 7, height);
             put_u32(p + 9, bitrate);
             put_u32(p + 13, bitrate);
-            put_u32(p + 17, (uint32_t)width * height * 2);
+            put_u32(p + 17, max_frame_size);
             put_u32(p + 21, interval);
             put_u32(p + 26, interval);
         }
@@ -226,12 +230,43 @@ uint16_t const *tud_descriptor_string_cb(uint8_t index, uint16_t langid)
 
 //--------------------------------------------------------------------+
 
-void usb_descriptors_init(uint16_t width, uint16_t height, uint16_t fps)
+void usb_descriptors_init(uint16_t width, uint16_t height, uint16_t fps,
+                          uint32_t max_frame_size)
 {
-    patch_video_frame(width, height, fps);
+    s_max_frame_size = max_frame_size;
+    patch_video_frame(width, height, fps, max_frame_size);
 
     uint8_t mac[6];
     esp_efuse_mac_get_default(mac);
     snprintf(serial_str, sizeof(serial_str), "%02X%02X%02X%02X%02X%02X",
              mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+}
+
+//--------------------------------------------------------------------+
+// Probe/commit: maximum video frame size
+//--------------------------------------------------------------------+
+
+// TinyUSB's video class reports width x height x 2 (an uncompressed
+// YUV422 frame) as dwMaxVideoFrameSize, whatever the format. For MJPEG
+// that is about 20 times the largest real frame, and macOS seems to size
+// its receive buffers from it. Probe and commit replies pass through
+// tud_control_xfer (wrapped at link time), where the real maximum is put
+// in. Once the host sends it back in SET_CUR, TinyUSB keeps it.
+bool __real_tud_control_xfer(uint8_t rhport, tusb_control_request_t const *request,
+                             void *buffer, uint16_t len);
+
+bool __wrap_tud_control_xfer(uint8_t rhport, tusb_control_request_t const *request,
+                             void *buffer, uint16_t len)
+{
+    uint8_t selector = tu_u16_high(request->wValue);
+    if (s_max_frame_size &&
+        request->bmRequestType_bit.direction == TUSB_DIR_IN &&
+        request->bmRequestType_bit.type == TUSB_REQ_TYPE_CLASS &&
+        request->bmRequestType_bit.recipient == TUSB_REQ_RCPT_INTERFACE &&
+        tu_u16_low(request->wIndex) == ITF_NUM_VIDEO_STREAMING &&
+        (selector == VIDEO_VS_CTL_PROBE || selector == VIDEO_VS_CTL_COMMIT) &&
+        len >= offsetof(video_probe_and_commit_control_t, dwMaxPayloadTransferSize)) {
+        ((video_probe_and_commit_control_t *)buffer)->dwMaxVideoFrameSize = s_max_frame_size;
+    }
+    return __real_tud_control_xfer(rhport, request, buffer, len);
 }

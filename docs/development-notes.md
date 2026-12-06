@@ -86,8 +86,12 @@ The calculation is based on `dfifo_alloc` and `calc_device_grxfsiz` in TinyUSB's
 - The configuration descriptor is kept in RAM. At boot, `usb_descriptors_init()` reads the clip header and rewrites the following fields:
   - wWidth, wHeight
   - Bitrate
-  - dwMaxVideoFrameBufferSize (width × height × 2)
+  - dwMaxVideoFrameBufferSize (the clip's largest frame)
   - Frame interval
+- **Maximum frame size (fixes frames reaching apps in bunches):** TinyUSB's video class reports width × height × 2 (an uncompressed YUV422 frame) as dwMaxVideoFrameSize in probe/commit, even for MJPEG. At 640x360 that is 460,800 B, about 19 times the largest real frame (24 KB).
+  - With that value, macOS delivered frames to apps in bunches of 6 about every 245 ms (presentation times stayed regular), so previews updated only about 4 times a second.
+  - At boot, `main.c` finds the clip's largest frame from its offset table. `usb_descriptors.c` puts it in dwMaxVideoFrameBufferSize, and in dwMaxVideoFrameSize of probe/commit replies by wrapping TinyUSB's `tud_control_xfer` at link time (`-Wl,--wrap`). Once the host sends the value back in SET_CUR, TinyUSB keeps it.
+  - After the change, frames reach apps 32 ms (sometimes 64 ms) apart. The 24 fps interval (41.7 ms) does not divide evenly into 32 ms steps, so some unevenness remains, but it was judged good enough by eye.
 
 ### Clip format and loading
 
@@ -257,7 +261,7 @@ A 30-second test clip (`pack_clip.py --test --duration 30`: 720 frames, average 
 - **With PSRAM (49 + 17 slots):** the same results. Fewest loaded ahead: 47 frames / 15 blocks (the window is 48 / 16). Slowest load 22.5 ms, no read errors.
 - **Device side:** longest frame transfer 37.3 ms, send start at most 27 µs late, no skipped frames. Same as playing from flash.
 - **Synchronization (12-second ffmpeg capture):** white flashes start at 0.958, 1.958, … s and beeps at 0.957, 1.957, … s: exactly 1.000 s apart, within 1 ms of each other.
-- `capstat` shows frames arriving at the app in bunches about 245 ms apart (presentation times are regular). Whether this also happens with the flash clip was not checked.
+- `capstat` shows frames arriving at the app in bunches about 245 ms apart (presentation times are regular). This also happened with the flash clip, and was fixed later by reporting the real maximum frame size (see "Video frame descriptors").
 
 ## Known issues and concerns
 
@@ -279,8 +283,7 @@ A 30-second test clip (`pack_clip.py --test --duration 30`: 720 frames, average 
 
 ### Step 2 follow-ups
 
-- Test with live-action material and a clip of several minutes, booting without a card, and removing the card while playing.
-- Check whether the 245 ms arrival bunching seen by `capstat` also happens with the flash clip.
+- Test with a clip of several minutes, booting without a card, and removing the card while playing.
 - Optional: try 40 MHz again (a fresh mount, not a remount) if more read speed is ever needed.
 
 ### Later candidates

@@ -39,7 +39,14 @@ void app_main(void)
 
     // Failures up to here still reach the USB-Serial/JTAG console.
     ESP_ERROR_CHECK(open_clip(&clip));
-    usb_descriptors_init(clip.width, clip.height, clip.fps);
+    uint32_t max_frame_size = 0;
+    for (uint32_t i = 0; i < clip.frame_count; i++) {
+        uint32_t size = clip.frame_offsets[i + 1] - clip.frame_offsets[i];
+        if (size > max_frame_size) {
+            max_frame_size = size;
+        }
+    }
+    usb_descriptors_init(clip.width, clip.height, clip.fps, max_frame_size);
     ESP_ERROR_CHECK(audio_start(&clip));
     video_start(&clip);
     ESP_ERROR_CHECK(usb_device_start());

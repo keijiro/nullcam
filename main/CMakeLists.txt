@@ -15,5 +15,9 @@ target_include_directories(${tusb_lib} PUBLIC
 # event entry point.
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=dcd_event_handler")
 
+# usb_descriptors.c puts the clip's largest frame size into the video
+# probe/commit replies by wrapping TinyUSB's control transfer entry point.
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=tud_control_xfer")
+
 # `idf.py flash` also writes the test clip into the "clip" partition.
 esptool_py_flash_to_partition(flash "clip" "${PROJECT_DIR}/assets/test.dcv")

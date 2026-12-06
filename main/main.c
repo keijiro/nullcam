@@ -1,4 +1,4 @@
-// m5tape: M5Stack CoreS3 SE as a USB webcam + microphone that loops a
+// NullCam: M5Stack CoreS3 SE as a USB webcam + microphone that loops a
 // pre-made clip.
 
 #include "esp_check.h"

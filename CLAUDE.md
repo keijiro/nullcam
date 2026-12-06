@@ -1,4 +1,4 @@
-# m5tape
+# NullCam
 
 An ESP-IDF project that turns an M5Stack CoreS3 SE (ESP32-S3) into a looping UVC + UAC2 composite device.
 Before starting work, read README.md (usage) and docs/development-notes.md (design, current status, next steps).

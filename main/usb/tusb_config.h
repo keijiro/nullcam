@@ -1,6 +1,6 @@
 #pragma once
 
-// TinyUSB configuration for the m5tape composite device (UVC + UAC2).
+// TinyUSB configuration for the NullCam composite device (UVC + UAC2).
 // This directory is added to the TinyUSB component's include path from
 // main/CMakeLists.txt.
 

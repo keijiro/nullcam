@@ -1,4 +1,4 @@
-// USB descriptors for the m5tape composite device:
+// USB descriptors for the NullCam composite device:
 //   interfaces 0-1: UVC 1.5 camera, one MJPEG format with one frame size
 //   interfaces 2-3: UAC2 stereo microphone (descriptor from usb_device_uac)
 //
@@ -186,12 +186,12 @@ static void patch_video_frame(uint16_t width, uint16_t height, uint16_t fps,
 static char serial_str[13];
 
 static const char *string_desc_arr[STRID_COUNT] = {
-    [STRID_MANUFACTURER]    = "m5tape",
-    [STRID_PRODUCT]         = "m5tape",
+    [STRID_MANUFACTURER]    = "NullCam",
+    [STRID_PRODUCT]         = "NullCam",
     [STRID_SERIAL]          = serial_str,
-    [STRID_VIDEO]           = "m5tape Video",
-    [STRID_AUDIO_CONTROL]   = "m5tape Audio",
-    [STRID_AUDIO_STREAMING] = "m5tape Audio",
+    [STRID_VIDEO]           = "NullCam Video",
+    [STRID_AUDIO_CONTROL]   = "NullCam Audio",
+    [STRID_AUDIO_STREAMING] = "NullCam Audio",
 };
 
 // A string descriptor holds at most 126 UTF-16 characters

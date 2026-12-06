@@ -1,4 +1,4 @@
-# m5tape
+# NullCam
 
 A project that turns an M5Stack CoreS3 SE into a USB webcam and microphone that keeps looping a prepared video and audio clip.
 
@@ -16,7 +16,7 @@ The development history, design decisions, known issues, and next steps are coll
 | Board | M5Stack CoreS3 SE (ESP32-S3 QFN56 rev v0.2, 16 MB flash) |
 | USB | Full Speed (12 Mb/s) only |
 | Host | Tested on macOS |
-| microSD | 128 GB, FAT32 (MBR), label `M5TAPE`. Read over SPI at 20 MHz (about 1.4 MB/s) |
+| microSD | 128 GB, FAT32 (MBR), label `NULLCAM`. Read over SPI at 20 MHz (about 1.4 MB/s) |
 | PSRAM | 8 MB (quad, 80 MHz). Holds the SD read-ahead buffers |
 
 ## Development environment
@@ -108,8 +108,8 @@ The conversion prints the average and maximum frame sizes, the average bitrate, 
 Copy the clip to the root of the card as `clip.dcv`, then insert the card and reset the device:
 
 ```sh
-cp assets/myclip.dcv /Volumes/M5TAPE/clip.dcv
-dot_clean /Volumes/M5TAPE   # remove macOS's ._ files (optional)
+cp assets/myclip.dcv /Volumes/NULLCAM/clip.dcv
+dot_clean /Volumes/NULLCAM   # remove macOS's ._ files (optional)
 ```
 
 - At boot, the firmware mounts the card and opens `clip.dcv`. If there is no card, no file, or the file is not a valid clip, it plays the clip in the `clip` flash partition instead.
@@ -140,15 +140,15 @@ Constraints on clips:
 
 ```sh
 # Check that the device is recognized
-system_profiler SPUSBHostDataType | grep -A8 m5tape
+system_profiler SPUSBHostDataType | grep -A8 NullCam
 ffmpeg -f avfoundation -list_devices true -i ""
 
 # Capture 5 seconds of video and audio
 ffmpeg -f avfoundation -framerate 24 -video_size 640x360 \
-  -i "m5tape Video:m5tape Audio" -t 5 -c:v libx264 -pix_fmt yuv420p -c:a aac cap.mp4
+  -i "NullCam Video:NullCam Audio" -t 5 -c:v libx264 -pix_fmt yuv420p -c:a aac cap.mp4
 ```
 
-You can also check it with "New Movie Recording" in QuickTime Player by selecting "m5tape Video" as the camera and "m5tape Audio" as the microphone.
+You can also check it with "New Movie Recording" in QuickTime Player by selecting "NullCam Video" as the camera and "NullCam Audio" as the microphone.
 
 ### Checking for dropped frames
 

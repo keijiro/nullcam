@@ -1,4 +1,4 @@
-// Capture m5tape's video with AVFoundation and report frame timing.
+// Capture NullCam's video with AVFoundation and report frame timing.
 //
 // Unlike ffmpeg's avfoundation input, which keeps only the latest frame
 // and silently overwrites it, this receives every frame AVFoundation
@@ -39,8 +39,8 @@ final class Stats: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
 guard let device = AVCaptureDevice.DiscoverySession(
     deviceTypes: [.external], mediaType: .video, position: .unspecified
-).devices.first(where: { $0.localizedName.contains("m5tape") }) else {
-    fputs("m5tape Video not found\n", stderr)
+).devices.first(where: { $0.localizedName.contains("NullCam") }) else {
+    fputs("NullCam Video not found\n", stderr)
     exit(1)
 }
 

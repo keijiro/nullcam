@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack a video file into a m5tape clip (.dcv) using ffmpeg.
+"""Pack a video file into a NullCam clip (.dcv) using ffmpeg.
 
 Clip layout (all integers little-endian):
 

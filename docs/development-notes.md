@@ -15,13 +15,14 @@ Not tested yet: live-action material, long clips (minutes), removing the card wh
 5. Testing on macOS (see "Test results" below).
 6. Decided the clip format for streaming (640x360, 24 fps, up to 24 KiB per frame, 32 kHz mono). Changed the configuration to match, added instrumentation (`diag.c`, `tools/capstat.swift`), tuned the send start time, and verified on macOS.
 7. Step 2: microSD power and mount, read speed measurement, PSRAM enabled, read-ahead streaming (`sdcard.c`, `clip_stream.c`), verified on macOS.
+8. Renamed the project from m5tape to NullCam (USB strings, CMake project, tools, docs). The records above keep the old name as it was at the time.
 
 ## Design decisions
 
 ### USB configuration
 
 ```
-Device:    303A:8000 "m5tape", Misc / IAD, serial number = MAC (80456B4E2524)
+Device:    303A:8000 "NullCam", Misc / IAD, serial number = MAC (80456B4E2524)
 IAD 0:     UVC 1.5
   itf 0      Video Control (camera terminal → output terminal)
   itf 1      Video Streaming: alt 0 (no bandwidth) / alt 1 (EP 0x81, isochronous IN, 644 B, every 1 ms)

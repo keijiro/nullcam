@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reboot a running m5tape into ROM download mode, without the reset button.
+"""Reboot a running NullCam into ROM download mode, without the reset button.
 
 Sends a vendor control request (bRequest 0xDF) on EP0, then waits for the
 USB-Serial/JTAG port to appear. Needs pyusb and libusb, like diag.py.
@@ -33,7 +33,7 @@ def main():
         return
     dev = usb.core.find(idVendor=VID, idProduct=PID)
     if dev is None:
-        sys.exit("m5tape not found")
+        sys.exit("NullCam not found")
     try:
         # bmRequestType 0x40: host to device, vendor, recipient device
         dev.ctrl_transfer(0x40, REQ_ENTER_DOWNLOAD, 0, 0, None, timeout=1000)

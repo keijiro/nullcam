@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print m5tape's run-time counters (USB string descriptor 0xD0).
+"""Print NullCam's run-time counters (USB string descriptor 0xD0).
 
 Needs pyusb and libusb (`pip install pyusb`, `brew install libusb`).
 Reading a string descriptor is a plain control request, so this works
@@ -59,7 +59,7 @@ def main():
     index = SD_INDEX if args.sd else DIAG_INDEX
     dev = usb.core.find(idVendor=VID, idProduct=PID)
     if dev is None:
-        sys.exit("m5tape not found")
+        sys.exit("NullCam not found")
     while True:
         print(usb.util.get_string(dev, index, 0x0409), flush=True)
         if not args.watch:

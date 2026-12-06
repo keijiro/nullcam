@@ -6,6 +6,33 @@ Step 1 (a UVC + UAC composite device playing a test clip from flash) is complete
 Step 2 (streaming clips from microSD) is implemented and has been verified on macOS with a 30-second test clip close to the bandwidth limit: no missing frames or audio, A/V sync unchanged (see "Test results (step 2)" below).
 Not tested yet: live-action material, long clips (minutes), removing the card while playing, and booting without a card (the fallback path itself ran once when the mount failed).
 
+## File layout
+
+```
+CMakeLists.txt          Project definition
+sdkconfig.defaults      16 MB flash, partitions, PSRAM, UAC (mic 1 ch / 32 kHz / 16 bit), etc.
+partitions.csv          nvs / coredump / factory (2.9 MB) / clip (13 MB)
+dependencies.lock       Pinned component versions (tinyusb 0.19.0~3, usb_device_uac 1.3.2)
+main/
+  main.c                Startup: open the clip (SD, else flash) → apply it to the descriptors → audio → video → USB
+  clip.c/.h             Validates a .dcv; memory-maps it from flash or streams it from SD; frame/audio access
+  clip_stream.c/.h      SD read-ahead: reader task and frame/audio caches that follow the clock
+  sdcard.c/.h           microSD: power (AXP2101 ALDO4), SPI bus, FAT mount at /sd
+  video.c/.h            UVC: task that sends the frame matching the clock, TinyUSB video callbacks
+  diag.c/.h             Runtime counters (readable as USB string descriptor 0xD0)
+  audio.c/.h            UAC: sends the clip's audio as a microphone, synchronized to the clock
+  usb_device.c/.h       USB PHY switch-over, TinyUSB initialization and task, mount callbacks
+  usb_descriptors.c     Composite device descriptors (video frame info is rewritten at boot)
+  usb/tusb_config.h     TinyUSB configuration (added to the TinyUSB component's include path)
+  usb/usb_descriptors.h Interface numbers, endpoint numbers
+tools/pack_clip.py      Clip creation tool
+tools/diag.py           Tool to read the device's internal counters
+tools/enter_download.py Tool to reboot the running firmware into download mode
+tools/capstat.swift     Tool that receives video through AVFoundation and checks frame intervals and drops
+assets/test.dcv         Test clip (640x360, 24 fps, 96 frames, with mono audio, about 2.2 MB)
+backup/                 Factory firmware backup (16 MB, not tracked by git)
+```
+
 ## History
 
 1. Environment setup: installed ESP-IDF v6.1.1 in `~/.espressif/v6.1.1/esp-idf` (moved from the initial `~/esp` to keep it out of the way). Also set up Python 3.13 and ffmpeg.

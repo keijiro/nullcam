@@ -1,0 +1,6 @@
+# Name,   Type, SubType,  Offset,   Size
+nvs,      data, nvs,      0x9000,   0x6000
+coredump, data, coredump, 0xf000,   0x10000
+factory,  app,  factory,  0x20000,  0x2e0000
+# Loop clip (.dcv) memory-mapped by the firmware: the rest of the 16 MB flash.
+clip,     data, 0x40,     0x300000, 0xd00000

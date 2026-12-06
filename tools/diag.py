@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Print m5tape's run-time counters (USB string descriptor 0xD0).
+
+Needs pyusb and libusb (`pip install pyusb`, `brew install libusb`).
+Reading a string descriptor is a plain control request, so this works
+while the camera and microphone are in use.
+
+All times are in microseconds.
+
+  streams   video stream starts (the counters below reset on each)
+  frames    frames handed to TinyUSB
+  skipped   frame slots never sent because a transfer ran late
+  overruns  transfers that took longer than one frame interval
+  xfer      longest frame transfer
+  late      latest transfer start after its frame boundary
+  end       earliest-latest transfer end, from the frame boundary
+  vfail     isochronous video packets the driver gave up on
+  afail     same, for audio
+
+The first frame of each stream is left out of late and end.
+"""
+
+import argparse
+import sys
+import time
+
+import usb.core
+import usb.util
+
+VID, PID = 0x303A, 0x8000
+DIAG_INDEX = 0xD0
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("-w", "--watch", type=float, metavar="SEC",
+                   help="repeat every SEC seconds")
+    args = p.parse_args()
+    dev = usb.core.find(idVendor=VID, idProduct=PID)
+    if dev is None:
+        sys.exit("m5tape not found")
+    while True:
+        print(usb.util.get_string(dev, DIAG_INDEX, 0x0409), flush=True)
+        if not args.watch:
+            break
+        time.sleep(args.watch)
+
+
+if __name__ == "__main__":
+    main()

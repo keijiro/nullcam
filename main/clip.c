@@ -23,8 +23,17 @@ typedef struct __attribute__((packed)) {
     uint32_t frame_count;
     uint32_t audio_offset;
     uint32_t audio_size;
-    uint32_t reserved;
+    uint32_t thumbnail_offset;  // 0: none
 } clip_header_t;
+
+// Thumbnail block header, followed by the pixels
+typedef struct __attribute__((packed)) {
+    uint16_t width;
+    uint16_t height;
+} thumbnail_header_t;
+
+#define THUMBNAIL_MAX_WIDTH   320  // the LCD
+#define THUMBNAIL_MAX_HEIGHT  240
 
 // Checks the header against the size of what holds the clip and fills in
 // the format fields of the clip.
@@ -52,6 +61,21 @@ static esp_err_t parse_header(const clip_header_t *hdr, size_t source_size, clip
         clip->audio_length = hdr->audio_size / (2 * hdr->audio_channels);
     }
     return ESP_OK;
+}
+
+// Returns the size of the thumbnail's pixels, or 0 when the thumbnail
+// block is not usable. A bad thumbnail does not make the clip invalid.
+static size_t check_thumbnail(const clip_t *clip, uint32_t offset, const thumbnail_header_t *th)
+{
+    size_t size = 2u * th->width * th->height;
+    uint32_t table_end = sizeof(clip_header_t) + 4 * (clip->frame_count + 1);
+    if (th->width == 0 || th->height == 0 || th->width > THUMBNAIL_MAX_WIDTH ||
+        th->height > THUMBNAIL_MAX_HEIGHT || offset < table_end ||
+        (uint64_t)offset + sizeof(*th) + size > clip->audio_offset) {
+        ESP_LOGW(TAG, "ignoring a bad thumbnail (%ux%u at %lu)", th->width, th->height, offset);
+        return 0;
+    }
+    return size;
 }
 
 static esp_err_t check_offsets(const clip_t *clip)
@@ -96,12 +120,46 @@ esp_err_t clip_open_partition(const char *partition_label, clip_t *clip)
         esp_partition_munmap(handle);
         return err;
     }
+    if (hdr.thumbnail_offset && (uint64_t)hdr.thumbnail_offset + sizeof(thumbnail_header_t) <= size) {
+        thumbnail_header_t th;
+        memcpy(&th, clip->base + hdr.thumbnail_offset, sizeof(th));
+        if (check_thumbnail(clip, hdr.thumbnail_offset, &th)) {
+            clip->thumbnail = clip->base + hdr.thumbnail_offset + sizeof(th);
+            clip->thumbnail_width = th.width;
+            clip->thumbnail_height = th.height;
+        }
+    }
     log_clip(clip, partition_label);
     return ESP_OK;
 }
 
+// Reads the thumbnail of a clip file into RAM. Leaves clip->thumbnail NULL
+// when there is none or it cannot be read.
+static void load_thumbnail(int fd, uint32_t offset, clip_t *clip)
+{
+    thumbnail_header_t th;
+    if (!offset || lseek(fd, offset, SEEK_SET) != offset ||
+        read(fd, &th, sizeof(th)) != sizeof(th)) {
+        return;
+    }
+    size_t size = check_thumbnail(clip, offset, &th);
+    if (!size) {
+        return;
+    }
+    uint8_t *pixels = heap_caps_malloc_prefer(size, 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT);
+    if (!pixels || read(fd, pixels, size) != (ssize_t)size) {
+        ESP_LOGW(TAG, "thumbnail load failed");
+        free(pixels);
+        return;
+    }
+    clip->thumbnail = pixels;
+    clip->thumbnail_width = th.width;
+    clip->thumbnail_height = th.height;
+}
+
 esp_err_t clip_open_file(const char *path, clip_t *clip)
 {
+    *clip = (clip_t){ 0 };  // the failure path frees what is set
     int fd = open(path, O_RDONLY);
     ESP_RETURN_ON_FALSE(fd >= 0, ESP_ERR_NOT_FOUND, TAG, "%s not found", path);
 
@@ -121,6 +179,7 @@ esp_err_t clip_open_file(const char *path, clip_t *clip)
                       fail, TAG, "offset table read failed");
     clip->frame_offsets = offsets;
     ESP_GOTO_ON_ERROR(check_offsets(clip), fail, TAG, "bad offset table");
+    load_thumbnail(fd, hdr.thumbnail_offset, clip);
     close(fd);
     fd = -1;
 
@@ -134,7 +193,16 @@ fail:
     }
     free(offsets);
     clip->frame_offsets = NULL;
+    clip_thumbnail_release(clip);
     return ret;
+}
+
+void clip_thumbnail_release(clip_t *clip)
+{
+    if (!clip->base) {
+        free((void *)clip->thumbnail);  // loaded by load_thumbnail()
+    }
+    clip->thumbnail = NULL;
 }
 
 const uint8_t *clip_frame_acquire(const clip_t *clip, int64_t frame, size_t *size)

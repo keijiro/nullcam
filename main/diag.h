@@ -32,6 +32,7 @@ typedef struct {
     uint16_t ldo_en;              // AXP2101 LDO enable register as found (0xFFFF: unread)
     int32_t mount;                // esp_err_t of the mount
     int32_t open;                 // esp_err_t of opening the clip on the card
+    int32_t lcd;                  // esp_err_t of drawing the LCD screen
     uint32_t psram_kb;            // PSRAM size
     uint32_t video_slots;         // read-ahead slots: frames
     uint32_t audio_slots;         //   and audio blocks

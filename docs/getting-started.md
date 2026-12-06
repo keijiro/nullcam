@@ -35,7 +35,7 @@ Things to watch out for when installing ESP-IDF:
 
 ### Python tools environment
 
-The scripts in `tools/` use a project-local venv for their Python packages (pyusb for talking to the device, Pillow for `pack_clip.py --message`). pyusb also needs libusb from Homebrew.
+The scripts in `tools/` use a project-local venv for their Python packages (pyusb for talking to the device, Pillow for `pack_clip.py` and `make_font.py`). pyusb also needs libusb from Homebrew.
 
 ```sh
 brew install libusb

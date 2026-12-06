@@ -19,7 +19,7 @@ How to make a clip and get it onto the device.
 .venv/bin/python tools/pack_clip.py --message "No microSD card inserted" -o assets/nocard.dcv
 ```
 
-Run it with the project venv (see [Python tools environment](getting-started.md#python-tools-environment)). Only `--message` needs a package from it (Pillow); the other modes also run with any Python 3.
+Run it with the project venv (see [Python tools environment](getting-started.md#python-tools-environment)); it needs Pillow from it.
 
 Main options:
 
@@ -28,7 +28,15 @@ Main options:
 - `--quality`: the highest quality to try (q:v, default 2; 2 is the best quality, 31 the worst)
 - `--duration`, `--rate`, `--channels`, `--no-audio` (`--no-audio` is required when the source video has no audio)
 
-The conversion prints the average and maximum frame sizes, the average bitrate, and the number of frames at each quality (q:v).
+The conversion prints the average and maximum frame sizes, the average bitrate, the number of frames at each quality (q:v), and which frame became the thumbnail.
+
+## Thumbnail
+
+Each clip carries a still for the device's LCD. While the clip plays, the LCD shows "Now playing" above it. The screen is drawn once at boot and never updated.
+
+- The thumbnail is taken from the middle third of the clip: the frame with the largest JPEG there, so flat frames (flashes, fades to black) are passed over.
+- It is scaled to fit within 320x200 (320x180 for 16:9) and stored uncompressed as RGB565 (about 115 KB).
+- Clips made before the thumbnail was added still play; the LCD then shows only "Now playing". Older firmware ignores the thumbnail.
 
 ## Playing a clip from the microSD card
 

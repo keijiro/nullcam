@@ -25,6 +25,11 @@ typedef struct {
     uint32_t audio_rate;
     uint32_t audio_offset;          // interleaved s16 PCM, from the file start
     uint32_t audio_length;          // samples per channel
+    // Still for the LCD (NULL when the clip has none): RGB565 pixels,
+    // little-endian, row by row. See clip_thumbnail_release().
+    const uint8_t *thumbnail;
+    uint16_t thumbnail_width;
+    uint16_t thumbnail_height;
     // Exactly one of these is set
     const uint8_t *base;            // the mapped flash partition
     clip_stream_t *stream;          // the file being streamed
@@ -35,6 +40,10 @@ esp_err_t clip_open_partition(const char *partition_label, clip_t *clip);
 
 // Opens a clip file and starts streaming it, following the clock.
 esp_err_t clip_open_file(const char *path, clip_t *clip);
+
+// Frees the thumbnail when it was loaded into RAM (clips on the SD card)
+// and clears clip->thumbnail.
+void clip_thumbnail_release(clip_t *clip);
 
 // Returns the JPEG of the given frame, or NULL when it is not loaded (yet).
 // A non-NULL frame stays valid until clip_frame_release(). Only one frame

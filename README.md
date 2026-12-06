@@ -6,6 +6,7 @@ A project that turns an M5Stack CoreS3 SE into a USB webcam and microphone that 
 - Video is MJPEG (640x360 at 24 fps by default, up to 24 KB per frame); audio is 32 kHz, 16-bit, mono PCM
 - Video and audio are synchronized to a shared clock
 - The clip is streamed from `clip.dcv` on the microSD card, or played from flash when there is none
+- The LCD shows a fixed "Now playing" screen with a thumbnail of the clip
 
 Built with ESP-IDF v6.1.1 and TinyUSB. Tested with macOS as the host.
 

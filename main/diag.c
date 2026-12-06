@@ -32,9 +32,10 @@ size_t diag_format(char *buf, size_t size)
 size_t diag_sd_format(char *buf, size_t size)
 {
     int n = snprintf(buf, size,
-                     "src=%c ldo=0x%x mount=0x%lx open=0x%lx psram=%lu slots=%lu/%lu "
+                     "src=%c ldo=0x%x mount=0x%lx open=0x%lx lcd=0x%lx psram=%lu slots=%lu/%lu "
                      "lead=%ld/%ld rmax=%lu rerr=%lu",
                      g_diag_sd.source, g_diag_sd.ldo_en, g_diag_sd.mount, g_diag_sd.open,
+                     g_diag_sd.lcd,
                      g_diag_sd.psram_kb, g_diag_sd.video_slots, g_diag_sd.audio_slots,
                      g_diag_sd.video_lead_min, g_diag_sd.audio_lead_min,
                      g_diag_sd.read_max_us, g_diag_sd.read_errors);

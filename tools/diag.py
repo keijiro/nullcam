@@ -27,6 +27,7 @@ since boot:
   ldo       AXP2101 LDO enable register as found at boot
   mount     esp_err_t of mounting the card (0x0 = OK)
   open      esp_err_t of opening clip.dcv on the card
+  lcd       esp_err_t of drawing the "Now playing" screen on the LCD
   psram     PSRAM size in KB
   slots     read-ahead slots: video frames / audio blocks (1/8 s)
   lead      fewest frames / blocks found loaded ahead once the

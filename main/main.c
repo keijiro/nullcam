@@ -6,6 +6,7 @@
 #include "audio.h"
 #include "clip.h"
 #include "diag.h"
+#include "display.h"
 #include "sdcard.h"
 #include "usb_descriptors.h"
 #include "usb_device.h"
@@ -39,6 +40,13 @@ void app_main(void)
 
     // Failures up to here still reach the USB-Serial/JTAG console.
     ESP_ERROR_CHECK(open_clip(&clip));
+    // The LCD is only a status screen: play on without it.
+    esp_err_t err = display_show(&clip);
+    g_diag_sd.lcd = err;
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "no LCD (%s)", esp_err_to_name(err));
+    }
+    clip_thumbnail_release(&clip);
     uint32_t max_frame_size = 0;
     for (uint32_t i = 0; i < clip.frame_count; i++) {
         uint32_t size = clip.frame_offsets[i + 1] - clip.frame_offsets[i];

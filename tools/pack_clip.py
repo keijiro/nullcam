@@ -12,9 +12,16 @@ Clip layout (all integers little-endian):
   16  u32      frame count (N)
   20  u32      audio offset (absolute)
   24  u32      audio size in bytes (s16le interleaved)
-  28  u32      reserved (0)
+  28  u32      thumbnail offset (absolute; 0 = no thumbnail)
   32  u32[N+1] frame offsets (absolute); frame i is [off[i], off[i+1])
-  ... JPEG frames, then PCM audio
+  ... thumbnail, JPEG frames, then PCM audio
+
+The thumbnail is a still for the device's LCD (320x240): u16 width, u16
+height, then width x height RGB565 pixels (u16 each), row by row. It is
+taken from the middle third of the clip (the frame with the largest JPEG
+there, which passes over flat frames such as flashes and fades), scaled
+to fit within 320x200 (the LCD minus a band for a caption), e.g. 320x180
+for 16:9.
 
 The audio track is trimmed or padded so it lasts exactly N / fps seconds,
 which keeps video and audio in step when the device loops the clip. N is
@@ -29,6 +36,7 @@ the default limit (24 KiB) is what fits in 24 fps with a few ms to spare.
 
 import argparse
 import collections
+import io
 import math
 import pathlib
 import struct
@@ -36,8 +44,11 @@ import subprocess
 import sys
 import tempfile
 
+from PIL import Image, ImageDraw, ImageFont
+
 MAGIC = b"DCV1"
 HEADER = struct.Struct("<4sHHHHIIIII")
+THUMB_MAX = (320, 200)
 
 
 def run(cmd):
@@ -50,7 +61,6 @@ def run(cmd):
 
 def render_message(args, tmp):
     """Render args.message as white text centered on black; return the PNG path."""
-    from PIL import Image, ImageDraw, ImageFont  # only needed for --message
     image = Image.new("RGB", (args.width, args.height), "black")
     font = ImageFont.load_default(args.height // 9)
     ImageDraw.Draw(image).multiline_text(
@@ -119,6 +129,25 @@ def encode_frames(args, vin, tmp):
     sys.exit(f"{over} frames exceed {args.max_frame_bytes} B even at q:v 31")
 
 
+def pick_thumbnail_frame(frames):
+    """Index of the most detailed frame in the middle third, nearest the middle on ties."""
+    n = len(frames)
+    middle = range(n // 3, max(n // 3 + 1, 2 * n // 3))
+    return max(middle, key=lambda i: (len(frames[i]), -abs(i - n // 2)))
+
+
+def make_thumbnail(jpeg):
+    """Return the thumbnail block for the given JPEG frame."""
+    image = Image.open(io.BytesIO(jpeg)).convert("RGB")
+    scale = min(THUMB_MAX[0] / image.width, THUMB_MAX[1] / image.height)
+    size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
+    image = image.resize(size, Image.LANCZOS)
+    rgb = image.tobytes()
+    pixels = [(r >> 3) << 11 | (g >> 2) << 5 | b >> 3
+              for r, g, b in zip(rgb[0::3], rgb[1::3], rgb[2::3])]
+    return struct.pack(f"<HH{len(pixels)}H", *size, *pixels)
+
+
 def loop_frame_count(n, fps, rate):
     """Largest count <= n whose duration is a whole number of samples."""
     step = fps // math.gcd(fps, rate)
@@ -170,8 +199,11 @@ def main():
         sys.exit("clip is too short")
     frames, qs = frames[:n], qs[:n]
     audio = encode_audio(args, ain, n)
+    thumb_index = pick_thumbnail_frame(frames)
+    thumbnail = make_thumbnail(frames[thumb_index])
+    thumbnail_offset = HEADER.size + 4 * (n + 1)
 
-    offset = HEADER.size + 4 * (n + 1)
+    offset = thumbnail_offset + len(thumbnail)
     offsets = []
     for f in frames:
         offsets.append(offset)
@@ -181,14 +213,16 @@ def main():
 
     header = HEADER.pack(MAGIC, args.width, args.height, args.fps,
                          0 if args.no_audio else args.channels, args.rate,
-                         n, audio_offset, len(audio), 0)
+                         n, audio_offset, len(audio), thumbnail_offset)
     with open(args.output, "wb") as out:
         out.write(header)
         out.write(struct.pack(f"<{n + 1}I", *offsets))
+        out.write(thumbnail)
         for f in frames:
             out.write(f)
         out.write(audio)
 
+    thumb_w, thumb_h = struct.unpack_from("<HH", thumbnail)
     sizes = [len(f) for f in frames]
     total = audio_offset + len(audio)
     avg = sum(sizes) / n
@@ -196,7 +230,7 @@ def main():
     print(f"{args.output}: {n} frames {args.width}x{args.height}@{args.fps}, "
           f"jpeg avg {avg:.0f} B / max {max(sizes)} B "
           f"({avg * args.fps * 8 / 1e6:.2f} Mb/s), q:v frames {hist}, "
-          f"audio {len(audio)} B, total {total} B")
+          f"thumbnail {thumb_w}x{thumb_h} (frame {thumb_index}), audio {len(audio)} B, total {total} B")
 
 
 if __name__ == "__main__":

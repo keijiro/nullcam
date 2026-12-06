@@ -24,10 +24,9 @@ build/capstat 30          # receive for 30 seconds; show the interval distributi
 build/capstat 10 --log    # also show the timestamp of every frame
 ```
 
-The device's internal counters can be read with `tools/diag.py`. The counters are returned as USB string descriptor 0xD0, so they can be read even while the stream is in use. The meaning of each field is described at the top of the script. Reading them requires pyusb and libusb.
+The device's internal counters can be read with `tools/diag.py`. The counters are returned as USB string descriptor 0xD0, so they can be read even while the stream is in use. The meaning of each field is described at the top of the script. Reading them requires pyusb and libusb (see [Python tools environment](getting-started.md#python-tools-environment)).
 
 ```sh
-pip install pyusb   # libusb: brew install libusb
-DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib python3 tools/diag.py
-DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib python3 tools/diag.py --sd   # SD card and read-ahead state
+DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib .venv/bin/python tools/diag.py
+DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib .venv/bin/python tools/diag.py --sd   # SD card and read-ahead state
 ```

@@ -33,6 +33,18 @@ Things to watch out for when installing ESP-IDF:
 - The python3 bundled with macOS (3.9) is too old, and ESP-IDF does not look for python3.14 or later, so `brew install python@3.13` is required.
 - If you move the ESP-IDF folder, run `./install.sh esp32s3` again in the new location, because `~/.espressif/idf-env.json` records the target chips per path.
 
+### Python tools environment
+
+The scripts in `tools/` use a project-local venv for their Python packages (pyusb for talking to the device, Pillow for `pack_clip.py --message`). pyusb also needs libusb from Homebrew.
+
+```sh
+brew install libusb
+python3.13 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+Do not `activate` this venv. `export.sh` puts ESP-IDF's own venv first in `PATH`, and stacking another venv on top of it can break `idf.py`. Instead, run the tools with `.venv/bin/python` directly. This works the same whether or not ESP-IDF is activated in the shell.
+
 ## Building and flashing
 
 ```sh
@@ -46,10 +58,10 @@ idf.py -p /dev/cu.usbmodem1101 flash
 
 Once the firmware is running, the USB port is used by USB-OTG (the camera function). The USB-Serial/JTAG serial port `/dev/cu.usbmodem*` disappears, and logs are no longer visible. To reflash, put the chip into ROM download mode.
 
-From software (no button needed; requires pyusb and libusb, as for `tools/diag.py`, see [testing.md](testing.md)):
+From software (no button needed; requires the Python tools environment, see [Python tools environment](#python-tools-environment)):
 
 ```sh
-DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib python3 tools/enter_download.py \
+DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib .venv/bin/python tools/enter_download.py \
   && idf.py -p /dev/cu.usbmodem1101 flash
 ```
 

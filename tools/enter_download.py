@@ -4,7 +4,7 @@
 Sends a vendor control request (bRequest 0xDF) on EP0, then waits for the
 USB-Serial/JTAG port to appear. Needs pyusb and libusb, like diag.py.
 
-  python3 tools/enter_download.py && idf.py -p /dev/cu.usbmodem1101 flash
+  .venv/bin/python tools/enter_download.py && idf.py -p /dev/cu.usbmodem1101 flash
 
 After flashing, esptool's default hard reset boots the new firmware.
 """

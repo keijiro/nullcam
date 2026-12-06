@@ -8,7 +8,9 @@ Before starting work, read README.md (overview), the usage docs it links to (doc
 - Activate the environment (per shell): `. ~/.espressif/v6.1.1/esp-idf/export.sh`
 - Build: `idf.py build`
 - Flash (including the default clip): `idf.py -p /dev/cu.usbmodem1101 flash`
-- Make a clip: `python3 tools/pack_clip.py <input> -o assets/<name>.dcv` (`--test` for the test pattern)
+- Python tools venv (once): `python3.13 -m venv .venv && .venv/bin/pip install -r requirements.txt`. Run tools with `.venv/bin/python`; never `activate` it (it would conflict with ESP-IDF's own venv from `export.sh`)
+- Make a clip: `.venv/bin/python tools/pack_clip.py <input> -o assets/<name>.dcv` (`--test` for the test pattern)
+- Enter download mode and flash: `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib .venv/bin/python tools/enter_download.py && idf.py -p /dev/cu.usbmodem1101 flash`
 
 ## Constraints to respect
 

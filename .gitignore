@@ -5,3 +5,4 @@ sdkconfig.old
 backup/
 .cache/
 .DS_Store
+.venv/

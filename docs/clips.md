@@ -8,18 +8,18 @@ How to make a clip and get it onto the device.
 
 ```sh
 # From your own video (defaults: 640x360, 24 fps, up to 24 KB per frame, 32 kHz mono)
-python3 tools/pack_clip.py input.mov -o assets/myclip.dcv
+.venv/bin/python tools/pack_clip.py input.mov -o assets/myclip.dcv
 
 # Test pattern (4 seconds): a white flash and a 1 kHz beep every second.
 # Moving noise is added so that frames are close to the size limit (for bandwidth testing)
-python3 tools/pack_clip.py --test -o assets/test.dcv
+.venv/bin/python tools/pack_clip.py --test -o assets/test.dcv
 
 # Still text screen with silence (1 second; "\n" starts a new line).
 # This is how the default flash clip was made
-python3 tools/pack_clip.py --message "No microSD card inserted" -o assets/nocard.dcv
+.venv/bin/python tools/pack_clip.py --message "No microSD card inserted" -o assets/nocard.dcv
 ```
 
-`--message` needs Pillow (`pip install pillow`).
+Run it with the project venv (see [Python tools environment](getting-started.md#python-tools-environment)). Only `--message` needs a package from it (Pillow); the other modes also run with any Python 3.
 
 Main options:
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Print NullCam's run-time counters (USB string descriptor 0xD0).
 
-Needs pyusb and libusb (`pip install pyusb`, `brew install libusb`).
+Needs pyusb and libusb: run with the project venv (.venv/bin/python, see
+docs/getting-started.md) and `brew install libusb`.
 Reading a string descriptor is a plain control request, so this works
 while the camera and microphone are in use.
 

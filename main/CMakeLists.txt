@@ -1,7 +1,7 @@
 idf_component_register(
-    SRCS "main.c" "clip.c" "video.c" "audio.c" "usb_device.c" "usb_descriptors.c" "diag.c"
+    SRCS "main.c" "clip.c" "clip_stream.c" "video.c" "audio.c" "usb_device.c" "usb_descriptors.c" "diag.c" "sdcard.c"
     INCLUDE_DIRS "." "usb"
-    PRIV_REQUIRES esp_partition esp_timer esp_hw_support)
+    PRIV_REQUIRES esp_partition esp_timer esp_hw_support esp_psram fatfs esp_driver_sdspi esp_driver_i2c esp_driver_gpio esp_driver_spi)
 
 # TinyUSB is built with this project's tusb_config.h. The UAC component's
 # headers (tusb_uac/) are shared too: its descriptor macros and class

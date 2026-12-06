@@ -200,9 +200,10 @@ uint16_t const *tud_descriptor_string_cb(uint8_t index, uint16_t langid)
     if (index == STRID_LANGID) {
         desc_str[1] = 0x0409;  // English
         count = 1;
-    } else if (index == DIAG_STRING_INDEX) {
+    } else if (index == DIAG_STRING_INDEX || index == DIAG_SD_STRING_INDEX) {
         char text[127];
-        count = diag_format(text, sizeof(text));
+        count = index == DIAG_STRING_INDEX ? diag_format(text, sizeof(text))
+                                           : diag_sd_format(text, sizeof(text));
         for (size_t i = 0; i < count; i++) {
             desc_str[1 + i] = text[i];
         }

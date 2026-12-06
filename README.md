@@ -5,6 +5,7 @@ A project that turns an M5Stack CoreS3 SE into a USB webcam and microphone that 
 - USB composite device: UVC (camera) + UAC2 (microphone)
 - Video is MJPEG (640x360 at 24 fps by default, up to 24 KB per frame); audio is 32 kHz, 16-bit, mono PCM
 - Video and audio are synchronized to a shared clock
+- The clip is streamed from `clip.dcv` on the microSD card, or played from flash when there is none
 
 The development history, design decisions, known issues, and next steps are collected in [docs/development-notes.md](docs/development-notes.md).
 
@@ -15,7 +16,8 @@ The development history, design decisions, known issues, and next steps are coll
 | Board | M5Stack CoreS3 SE (ESP32-S3 QFN56 rev v0.2, 16 MB flash) |
 | USB | Full Speed (12 Mb/s) only |
 | Host | Tested on macOS |
-| microSD | 128 GB, FAT32 (MBR), label `M5TAPE` (prepared, not used yet) |
+| microSD | 128 GB, FAT32 (MBR), label `M5TAPE`. Read over SPI at 20 MHz (about 1.4 MB/s) |
+| PSRAM | 8 MB (quad, 80 MHz). Holds the SD read-ahead buffers |
 
 ## Development environment
 
@@ -101,6 +103,22 @@ Main options:
 
 The conversion prints the average and maximum frame sizes, the average bitrate, and the number of frames at each quality (q:v).
 
+### Playing a clip from the microSD card
+
+Copy the clip to the root of the card as `clip.dcv`, then insert the card and reset the device:
+
+```sh
+cp assets/myclip.dcv /Volumes/M5TAPE/clip.dcv
+dot_clean /Volumes/M5TAPE   # remove macOS's ._ files (optional)
+```
+
+- At boot, the firmware mounts the card and opens `clip.dcv`. If there is no card, no file, or the file is not a valid clip, it plays the clip in the `clip` flash partition instead.
+- The card is read only at boot: to change the clip, swap the card and reset. Removing the card while playing makes video freeze and audio go silent.
+- The length is limited only by the card (and FAT32's 4 GB file size limit). The firmware keeps about 2 seconds ahead in PSRAM.
+- Whether the card was used, and how the read-ahead is doing, can be checked with `tools/diag.py --sd` (see "Testing" below).
+
+### Flashing a clip
+
 There are two ways to flash a clip you made:
 
 - Change the file to flash: change the path given to `esptool_py_flash_to_partition` in `main/CMakeLists.txt`.
@@ -111,7 +129,7 @@ There are two ways to flash a clip you made:
 
 Constraints on clips:
 
-- The `clip` partition is 13 MB (bytes 0x300000 to 0xD00000).
+- The `clip` partition is 13 MB (bytes 0x300000 to 0xD00000). There is no such limit on the SD card.
 - Video bandwidth is limited to 642 KB/s (642 B every 1 ms). Each frame must be sent completely within its frame interval. At 24 fps that is about 25.7 KB; the default `--max-frame-bytes` of 24576 leaves some margin below this. Frames that cannot be sent in time are skipped.
 - When changing the resolution or fps, set `--max-frame-bytes` to about 642 × (1000 ÷ fps − 2) or less.
 - The loop length must correspond to a whole number of audio samples. `pack_clip.py` trims the frame count automatically to satisfy this (in units of 3 frames at 24 fps and 32 kHz).
@@ -147,18 +165,21 @@ The device's internal counters can be read with `tools/diag.py`. The counters ar
 ```sh
 pip install pyusb   # libusb: brew install libusb
 DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib python3 tools/diag.py
+DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib python3 tools/diag.py --sd   # SD card and read-ahead state
 ```
 
 ## File layout
 
 ```
 CMakeLists.txt          Project definition
-sdkconfig.defaults      16 MB flash, partitions, UAC (mic 1 ch / 32 kHz / 16 bit), etc.
+sdkconfig.defaults      16 MB flash, partitions, PSRAM, UAC (mic 1 ch / 32 kHz / 16 bit), etc.
 partitions.csv          nvs / coredump / factory (2.9 MB) / clip (13 MB)
 dependencies.lock       Pinned component versions (tinyusb 0.19.0~3, usb_device_uac 1.3.2)
 main/
-  main.c                Startup: open the clip → apply it to the descriptors → audio → video → USB
-  clip.c/.h             Validates and memory-maps the .dcv in the clip partition
+  main.c                Startup: open the clip (SD, else flash) → apply it to the descriptors → audio → video → USB
+  clip.c/.h             Validates a .dcv; memory-maps it from flash or streams it from SD; frame/audio access
+  clip_stream.c/.h      SD read-ahead: reader task and frame/audio caches that follow the clock
+  sdcard.c/.h           microSD: power (AXP2101 ALDO4), SPI bus, FAT mount at /sd
   video.c/.h            UVC: task that sends the frame matching the clock, TinyUSB video callbacks
   diag.c/.h             Runtime counters (readable as USB string descriptor 0xD0)
   audio.c/.h            UAC: sends the clip's audio as a microphone, synchronized to the clock

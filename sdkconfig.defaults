@@ -18,3 +18,14 @@ CONFIG_USB_DEVICE_UAC_AS_PART=y
 CONFIG_UAC_SPEAKER_CHANNEL_NUM=0
 CONFIG_UAC_MIC_CHANNEL_NUM=1
 CONFIG_UAC_SAMPLE_RATE=32000
+
+# PSRAM (8 MB quad on the CoreS3) holds the SD read-ahead buffers. The
+# firmware still boots without it and falls back to small buffers.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_QUAD=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+CONFIG_SPIRAM_USE_CAPS_ALLOC=y
+
+# SD card: the clip is read through two file handles that seek around
+CONFIG_FATFS_USE_FASTSEEK=y

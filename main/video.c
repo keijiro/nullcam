@@ -77,8 +77,6 @@ static void video_task(void *arg)
             continue;
         }
 
-        size_t size;
-        const uint8_t *jpeg = clip_frame(clip, frame % clip->frame_count, &size);
         int64_t boundary = (frame * 1000000 + clip->fps - 1) / clip->fps;
         if (last < 0 && now - boundary > 1000) {
             // The stream opened mid-period: a frame sent now would hold up
@@ -87,9 +85,23 @@ static void video_task(void *arg)
             continue;
         }
 
+        size_t size;
+        const uint8_t *jpeg = clip_frame_acquire(clip, frame, &size);
+        if (!jpeg) {
+            // Not loaded from the card in time (counted by the clip):
+            // skip this frame.
+            if (last >= 0) {
+                last = frame;
+            } else {
+                wait_until(((frame + 1) * 1000000 + clip->fps - 1) / clip->fps);
+            }
+            continue;
+        }
+
         ulTaskNotifyTake(pdTRUE, 0);
         int64_t begin = esp_timer_get_time();
         if (!tud_video_n_frame_xfer(0, 0, (void *)jpeg, size)) {
+            clip_frame_release(clip);
             vTaskDelay(1);
             continue;
         }
@@ -110,7 +122,9 @@ static void video_task(void *arg)
 
         last = frame;
         // The stream may stop mid-frame; don't wait forever
-        if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000))) {
+        bool done = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000));
+        clip_frame_release(clip);
+        if (done) {
             int64_t end = esp_timer_get_time();
             uint32_t xfer = (uint32_t)(end - begin);
             if (xfer > g_diag.max_xfer_us) {

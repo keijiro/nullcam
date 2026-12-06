@@ -3,8 +3,8 @@
 ## Status (2026-12-06)
 
 Step 1 (a UVC + UAC composite device playing a test clip from flash) is complete and has been verified on macOS.
-For step 2 (streaming from microSD), the clip format has been decided (see "Clip format for streaming" below).
-To match it, the audio was changed to 32 kHz mono and the video endpoint was enlarged to 644 B. This configuration was verified on macOS with a test clip close to the bandwidth limit (see "Test results" below).
+Step 2 (streaming clips from microSD) is implemented and has been verified on macOS with a 30-second test clip close to the bandwidth limit: no missing frames or audio, A/V sync unchanged (see "Test results (step 2)" below).
+Not tested yet: live-action material, long clips (minutes), removing the card while playing, and booting without a card (the fallback path itself ran once when the mount failed).
 
 ## History
 
@@ -14,6 +14,7 @@ To match it, the audio was changed to 32 kHz mono and the video endpoint was enl
 4. Implementation, build, factory firmware backup, flashing.
 5. Testing on macOS (see "Test results" below).
 6. Decided the clip format for streaming (640x360, 24 fps, up to 24 KiB per frame, 32 kHz mono). Changed the configuration to match, added instrumentation (`diag.c`, `tools/capstat.swift`), tuned the send start time, and verified on macOS.
+7. Step 2: microSD power and mount, read speed measurement, PSRAM enabled, read-ahead streaming (`sdcard.c`, `clip_stream.c`), verified on macOS.
 
 ## Design decisions
 
@@ -53,7 +54,7 @@ The firmware accepts a vendor control request on EP0 (`bmRequestType 0x40`, `bRe
 - No interface or endpoint is added, so the FIFO budget is unchanged. TinyUSB routes vendor-type requests to `tud_vendor_control_xfer_cb` even without `CFG_TUD_VENDOR`.
 - The reboot runs in a separate task after the status stage, so the host sees the request complete: `tud_disconnect()`, then clear `RTC_CNTL_SW_HW_USB_PHY_SEL` (returns the PHY to USB-Serial/JTAG), set `RTC_CNTL_FORCE_DOWNLOAD_BOOT`, `esp_restart()`.
   - Both registers are in the RTC domain and survive `esp_restart()`. Without clearing the PHY selection, the ROM would come up with the PHY still on USB-OTG.
-- The ROM clears the force-download bit, so esptool's normal hard reset after flashing boots the firmware (verified 2026-12-06). Unlike the long press, GPIO0 is not held low.
+- esptool's hard reset after flashing boots the firmware: for the ESP32-S3 it clears `RTC_CNTL_FORCE_DOWNLOAD_BOOT` itself before resetting (`hard_reset` in esptool's `targets/esp32s3.py`). The ROM does not clear it: a plain RTS reset returns to download mode (`boot:0x23`). Unlike the long press, GPIO0 is not held low.
 - Anyone with access to the USB port can reboot the device this way. Revisit before distribution, together with the VID/PID.
 
 ### Endpoint FIFO budget (important constraint)
@@ -94,6 +95,35 @@ The calculation is based on `dfifo_alloc` and `calc_device_grxfsiz` in TinyUSB's
 - The audio is trimmed or padded with silence so that its length is exactly "frame count ÷ fps" seconds.
 - The `clip` partition (0x300000, 13 MB) is memory-mapped with `esp_partition_mmap`, and pointers into it are passed directly to `tud_video_n_frame_xfer` (no copy).
   - TinyUSB's video class only copies from the source into the endpoint buffer and does not modify the source (`_prepare_in_payload` in `video_device.c`), so read-only memory is fine.
+- The video and audio tasks get data through `clip_frame_acquire` / `clip_audio_acquire` (and the matching release), by absolute position on the clock's timeline (frame or sample number since boot). The clip maps that to its own position. Flash and SD clips look the same to the tasks.
+
+### microSD streaming (step 2)
+
+Hardware (pins and power follow Espressif's `m5stack_core_s3` BSP; the BSP itself is not used):
+
+- The card is on SPI3 with the LCD: SCK 36, MOSI 37, MISO 35 (also the LCD's D/C), card CS 4, LCD CS 3. `sdcard.c` drives LCD CS high so the LCD ignores the traffic.
+- Card power is ALDO4 of the AXP2101 (I2C SDA 12, SCL 11, address 0x34; register 0x95 = 3.3 V, enable bit 0x08 of register 0x90).
+  - At boot ALDO4 was already on (register 0x90 = 0x0B), left by the previous firmware: an ESP reset does not cut the card's power.
+  - A card left mid-command by a reset then fails to initialize (`sdmmc_card_init failed (0x103)`, seen once). So `sdcard.c` always cycles ALDO4 off (100 ms) and on at boot.
+  - The BSP also drives AW9523 pin P0.4 as "SD_EN". It is not touched here, and the card works without it.
+- SPI clock 20 MHz. Measured: 1384 KB/s sequential in 24 KiB reads, slowest read 20.7 ms. That is about twice the 660 KB/s the clip format needs at peak.
+  - A remount at 40 MHz in the same boot failed (the error was not recorded); not investigated further.
+- PSRAM: 8 MB quad, 80 MHz (`Found 8MB PSRAM device`). Enabled with `CONFIG_SPIRAM_IGNORE_NOTFOUND`, and only explicit `heap_caps` allocations use it.
+
+Reading (`clip_stream.c`):
+
+- `clip.c` reads the header and the whole frame offset table (4 B per frame) into RAM; `clip_stream.c` then opens the file twice, one handle for video and one for audio, so neither has to seek across the file all the time. FATFS fast seek is enabled anyway.
+- Playback follows the clock, so what is needed next is known: the frames after the current one, and the audio from the current position on. A reader task (priority 3) keeps two caches filled with that window and always loads whichever missing piece is due first.
+  - Video: one slot per frame, sized for the largest frame in the clip.
+  - Audio: one slot per 1/8-second block (8 KB at 32 kHz mono).
+  - With PSRAM: 2 seconds ahead (49 frame slots, 17 audio slots for the standard format; at most 3 MB per cache). Without PSRAM: 4 + 4 slots in internal RAM.
+- Pieces are numbered absolutely and piece n goes to slot n mod (slot count), so a window of consecutive pieces never collides with itself. The window is one slot shorter than the cache, which protects the piece just before it (the video task may still be sending it).
+  - When the whole loop fits in the cache, slot = position in the clip, and the card is read only once.
+- The consumers hold at most one slot each, under a spinlock; the reader never overwrites a held slot.
+- A frame that is not loaded at its boundary is skipped; missing audio is played as silence. Both are counted (`miss=` in `diag.py`).
+- Reads start at the sector the piece begins in, so FATFS hands whole sectors to the card driver. The data goes through a 16 KB internal DMA-capable staging buffer and is copied to PSRAM.
+- After each load the reader sleeps one tick, so the idle task can run (task watchdog). Costs about 3%.
+- The read-ahead runs from boot whether or not a stream is open, so a stream starts with a full window.
 
 ### Clip format for streaming (decided 2026-12-06)
 
@@ -161,6 +191,11 @@ Since the max frame size is set by a `pack_clip.py` argument, the clip format it
 - When `usb_device_start()` switches the PHY to USB-OTG, USB-Serial/JTAG (the console) becomes unavailable.
 - Failures before that point (such as a missing clip) abort via `ESP_ERROR_CHECK` and cause a reboot loop, while logs keep going to serial. In this state, the board can be reflashed without entering download mode.
 - Panics during operation are kept in the coredump partition (`CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH`).
+- The boot log (up to the USB switch-over) can be captured without buttons. In download mode, clear the force-download bit, then reset with RTS and read the port until it disappears:
+  ```sh
+  esptool --port /dev/cu.usbmodem1101 --after no-reset write-mem 0x6000812C 0 1
+  ```
+  then, with pyserial: open the port with DTR and RTS low, set RTS high for 0.2 s, set it low, and keep reading.
 - Runtime state is observed through the counters in `diag.c`. The host can read them as USB string descriptor 0xD0 (`tools/diag.py`).
   - The counters are: frames sent, frames skipped, transfer time, send start delay from the boundary, and isochronous packets that failed to send.
   - Failed packets are counted by wrapping TinyUSB's `dcd_event_handler` at link time (`-Wl,--wrap`), because TinyUSB's class drivers ignore these failures.
@@ -214,6 +249,16 @@ At first, dropped frames were counted from ffmpeg captures. The number of drops 
   - Since macOS uses the arrival time of the first packet as the frame timestamp, this turned directly into timestamp irregularity.
   - Fixed with the method described in "Video/audio synchronization" above.
 
+## Test results (2026-12-06, macOS, step 2: SD streaming)
+
+A 30-second test clip (`pack_clip.py --test --duration 30`: 720 frames, average 20.2 KB, max 23.5 KB, 16.5 MB) was put on the card as `clip.dcv`.
+
+- **Without PSRAM (4 + 4 slots, 3 frames ahead):** a 40-second `capstat` capture (one full loop and more): no dropped frames, all intervals 41/42 ms except the known 83 ms after the start. `miss=0/0`. Fewest pieces found loaded ahead: 2 frames / 2 blocks.
+- **With PSRAM (49 + 17 slots):** the same results. Fewest loaded ahead: 47 frames / 15 blocks (the window is 48 / 16). Slowest load 22.5 ms, no read errors.
+- **Device side:** longest frame transfer 37.3 ms, send start at most 27 µs late, no skipped frames. Same as playing from flash.
+- **Synchronization (12-second ffmpeg capture):** white flashes start at 0.958, 1.958, … s and beeps at 0.957, 1.957, … s: exactly 1.000 s apart, within 1 ms of each other.
+- `capstat` shows frames arriving at the app in bunches about 245 ms apart (presentation times are regular). Whether this also happens with the flash clip was not checked.
+
 ## Known issues and concerns
 
 - **UAC channel layout:** usb_device_uac's microphone descriptor declares only `AUDIO_CHANNEL_CONFIG_FRONT_CENTER` even with 2 channels; FL|FR would be correct. macOS recognizes it as 2 channels, so there is no practical harm.
@@ -226,22 +271,17 @@ At first, dropped frames were counted from ffmpeg captures. The number of drops 
   - After a long press, the chip returns to download mode even when the flashing tool resets it (`boot:0x23`).
   - Runtime logs are not visible. Use the counters in `diag.c` instead.
 - **One frame right after stream start:** on macOS, one frame is missing right after the start every time (see "Test results" above).
-- **PSRAM:** not used. Whether it is present and how large it is have not been checked yet (it should be present according to the product specs).
+- **CPU clock:** the CPU runs at 160 MHz (the default). Not a problem so far.
+- **Card removal:** the card is opened only at boot. Removing it while playing makes the reader fail (counted in `rerr`) and retry every 100 ms; video freezes on skipped frames and audio goes silent. Re-inserting the card does not recover until a reset. Not tested.
+- **Fallback leaks:** if opening the SD clip fails partway (for example out of memory), what was allocated is not freed before falling back to flash. It happens at most once per boot.
 
 ## Next steps
 
-### Step 2: read clips from microSD
+### Step 2 follow-ups
 
-- One possible design: put `clip.dcv` in the root of the SD card (`M5TAPE`) and open it at boot. If there is no SD card or it cannot be read, fall back to the `clip` partition in flash.
-- Things to check about the CoreS3's SD setup (the following is from memory and unverified):
-  - The SD card shares an SPI bus with the LCD (SCK 36, MOSI 37, MISO 35, SD CS 4, LCD CS 3). MISO on GPIO35 apparently also serves as the LCD's D/C.
-  - Whether SD power goes through an LDO on the AXP2101 (power management IC, I2C: SDA 12, SCL 11, address 0x34). If so, it must be enabled at boot.
-  - The `espressif/m5stack_core_s3` BSP (or its noglib variant) might handle SD mounting and power.
-- Decide on the loading approach:
-  - Read from SD frame by frame: prepare a double buffer in RAM. Note that each buffer must be kept until its transfer finishes.
-  - Load the whole clip into PSRAM: the same zero-copy path as now can be used, but the length is limited by the PSRAM size.
-- Audio uses the same format, so make the reading part of `clip.c` replaceable.
-- The required read speed is about 660 KB/s at peak (see "Clip format for streaming" above). If the SD card is connected over SPI, measure first whether this speed is achievable.
+- Test with live-action material and a clip of several minutes, booting without a card, and removing the card while playing.
+- Check whether the 245 ms arrival bunching seen by `capstat` also happens with the flash clip.
+- Optional: try 40 MHz again (a fresh mount, not a remount) if more read speed is ever needed.
 
 ### Later candidates
 

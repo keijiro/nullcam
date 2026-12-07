@@ -41,7 +41,7 @@ void app_main(void)
     // Failures up to here still reach the USB-Serial/JTAG console.
     ESP_ERROR_CHECK(open_clip(&clip));
     // The LCD is only a status screen: play on without it.
-    esp_err_t err = display_show(&clip);
+    esp_err_t err = display_start(&clip, g_diag_sd.source == 'S');
     g_diag_sd.lcd = err;
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "no LCD (%s)", esp_err_to_name(err));

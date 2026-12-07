@@ -19,7 +19,7 @@ FIRST, LAST = 0x20, 0x7E
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("-o", "--output", required=True)
-    p.add_argument("--size", type=int, default=24)
+    p.add_argument("--size", type=int, default=16)
     args = p.parse_args()
 
     font = ImageFont.load_default(args.size)

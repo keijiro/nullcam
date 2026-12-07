@@ -32,11 +32,11 @@ The conversion prints the average and maximum frame sizes, the average bitrate, 
 
 ## Thumbnail
 
-Each clip carries a still for the device's LCD. While the clip plays, the LCD shows "Now playing" above it. The screen is drawn once at boot and never updated.
+Each clip carries a still for the device's LCD. While the clip plays, the LCD shows it at half size above the clip's properties (resolution, frame rate, length, audio format, source) and the brightness level. Only the brightness row changes after boot: tap the screen to step through five levels.
 
 - The thumbnail is taken from the middle third of the clip: the frame with the largest JPEG there, so flat frames (flashes, fades to black) are passed over.
 - It is scaled to fit within 320x200 (320x180 for 16:9) and stored uncompressed as RGB565 (about 115 KB).
-- Clips made before the thumbnail was added still play; the LCD then shows only "Now playing". Older firmware ignores the thumbnail.
+- Clips made before the thumbnail was added still play; the LCD then shows only the properties. Older firmware ignores the thumbnail.
 
 ## Playing a clip from the microSD card
 

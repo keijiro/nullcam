@@ -12,7 +12,7 @@ static i2c_master_bus_handle_t s_i2c;
 static struct {
     uint8_t addr;
     i2c_master_dev_handle_t dev;
-} s_i2c_devs[2];
+} s_i2c_devs[3];  // AXP2101, AW9523, FT6336
 
 esp_err_t board_spi_init(void)
 {

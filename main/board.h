@@ -4,7 +4,7 @@
 // addresses follow Espressif's m5stack_core_s3 BSP (the BSP itself is not
 // used).
 //
-// - I2C (SDA 12, SCL 11): AXP2101 PMU and AW9523 IO expander.
+// - I2C (SDA 12, SCL 11): AXP2101 PMU, AW9523 IO expander, FT6336 touch.
 // - SPI3 (SCK 36, MOSI 37, MISO 35): the microSD card (CS 4) and the LCD
 //   (CS 3). The LCD has no MISO; its D/C input sits on the MISO line, so
 //   the LCD driver drives that pin only while it holds the bus.

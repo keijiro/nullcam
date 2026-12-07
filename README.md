@@ -1,5 +1,7 @@
 # NullCam
 
+<img src="docs/nullcam.jpg" alt="NullCam running on an M5Stack CoreS3 SE" width="500">
+
 A project that turns an M5Stack CoreS3 SE into a USB webcam and microphone that keeps looping a prepared video and audio clip.
 
 - USB composite device: UVC (camera) + UAC2 (microphone)
